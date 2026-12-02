@@ -32,7 +32,6 @@ import dataclasses
 import hashlib
 import inspect
 import json
-import operator
 import re
 import sys
 import textwrap
@@ -379,8 +378,8 @@ def _stage_resources(stage_or_cls: Any) -> Any:  # noqa: ANN401
     """The stage's declared ``resources``, resolvable without constructing the stage.
 
     An instance answers directly. A class does not, so fall back to the dataclass field
-    default -- which is how :func:`static_contract` can report GPU need for a stage whose
-    constructor demands arguments.
+    default, or else the class attribute -- which is how :func:`static_contract` can report
+    GPU need for a stage whose constructor demands arguments.
     """
     if not isinstance(stage_or_cls, type):
         return getattr(stage_or_cls, "resources", None)
@@ -394,7 +393,7 @@ def _stage_resources(stage_or_cls: Any) -> Any:  # noqa: ANN401
                 return f.default_factory()  # type: ignore[misc]
         if f.default is not dataclasses.MISSING:
             return f.default
-    return None
+    return getattr(stage_or_cls, "resources", None)
 
 
 def _derived_wrappable(declared: bool, stage_or_cls: Any) -> bool:  # noqa: ANN401
@@ -586,9 +585,6 @@ def pipeline_identity(stages: typing.Iterable[Any]) -> str:
     def encode(value: object) -> str:
         if isinstance(value, Path):
             return str(value)
-        for name in ("lt", "le", "eq", "ne", "ge", "gt"):
-            if value is getattr(operator, name):
-                return name
         msg = f"Cannot fingerprint pipeline parameter of type {type(value).__name__}"
         raise TypeError(msg)
 
